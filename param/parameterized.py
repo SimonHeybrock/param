@@ -2803,8 +2803,10 @@ class Parameters:
         for tp in trigger_params:
             self_[tp]._mode = 'set'
 
-        values = self_.values()
-        restore = {k: values[k] for k, v in kwargs.items() if k in values}
+        restore = {}
+        for k in kwargs:
+            if k in self_:
+                restore[k] = getattr(self_or_cls, k)
 
         for (k, v) in kwargs.items():
             if k not in self_:
