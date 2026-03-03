@@ -3381,12 +3381,28 @@ class Parameters:
         {'a': 10}
         """
         self_or_cls = self_.self_or_cls
+        objects = self_or_cls.param.objects('existing')
+        instance_values = (
+            getattr(self_or_cls._param__private, 'values', None)
+            if isinstance(self_or_cls, Parameterized) else None
+        )
         vals = []
-        for name, val in self_or_cls.param.objects('existing').items():
-            value = self_or_cls.param.get_value_generator(name)
+        for name, param_obj in objects.items():
+            # Inlined from get_value_generator to avoid per-parameter
+            # objects() lookups and .param accessor overhead.
+            if hasattr(param_obj, 'attribs'):
+                value = [self_or_cls.param.get_value_generator(a) for a in param_obj.attribs]
+            elif not hasattr(param_obj, '_value_is_dynamic'):
+                value = getattr(self_or_cls, name)
+            elif instance_values is not None and name in instance_values:
+                value = instance_values[name]
+            elif not callable(param_obj.default):
+                value = getattr(self_or_cls, name)
+            else:
+                value = param_obj.default
             if name == 'name' and onlychanged and _is_auto_name(self_.cls.__name__, value):
                 continue
-            if not onlychanged or not Comparator.is_equal(value, val.default):
+            if not onlychanged or not Comparator.is_equal(value, param_obj.default):
                 vals.append((name, value))
 
         vals.sort(key=itemgetter(0))
