@@ -282,6 +282,8 @@ class _Undefined:
 
 Undefined = _Undefined()
 
+_object_getattribute = object.__getattribute__
+
 
 @contextmanager
 def logging_level(level: str) -> Generator[None, None, None]:
@@ -1760,16 +1762,17 @@ class Parameter(_ParameterBase):
         instance's value, if one has been set - otherwise produce the
         class's value (default).
         """
+        # _object_getattribute bypasses Parameter.__getattribute__,
+        # which only exists for unbound parameters (name is None).
+        # __get__ is only invoked on bound parameters, so this is safe.
         if obj is None: # e.g. when __get__ called for a Parameterized class
-            result = self.default
-        else:
-            # Attribute error when .values does not exist (_ClassPrivate)
-            # and KeyError when there's no cached value for this parameter.
-            try:
-                result = obj._param__private.values[self.name]
-            except (AttributeError, KeyError):
-                result = self.default
-        return result
+            return _object_getattribute(self, 'default')
+        # Attribute error when .values does not exist (_ClassPrivate)
+        # and KeyError when there's no cached value for this parameter.
+        try:
+            return obj._param__private.values[_object_getattribute(self, 'name')]
+        except (AttributeError, KeyError):
+            return _object_getattribute(self, 'default')
 
     @instance_descriptor
     def __set__(self, obj, val):
